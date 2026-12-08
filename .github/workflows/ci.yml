@@ -36,7 +36,7 @@ jobs:
       id: boringssl-cache
       with:
         path: boringssl/${{ matrix.build_dir }}
-        key: boringssl-${{ matrix.abi }}-ndk30-cmake412-bindgen1-${{ hashFiles('boringssl/.git/HEAD', 'boringssl/.git/refs/heads/main') }}
+        key: boringssl-${{ matrix.abi }}-${{ hashFiles('boringssl/.git/HEAD', 'boringssl/.git/refs/heads/main') }}
 
     - name: Install Rust toolchain
       if: steps.boringssl-cache.outputs.cache-hit != 'true'
@@ -67,26 +67,15 @@ jobs:
       if: steps.boringssl-cache.outputs.cache-hit != 'true'
       run: |
         cd boringssl
-
         export PATH="$HOME/.cargo/bin:$PATH"
-        export NDK_ROOT="$ANDROID_SDK_ROOT/ndk/30.0.16248370"
-        export NDK_SYSROOT="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
-
-        export BINDGEN_EXTRA_CLANG_ARGS="\
-          --target=${{ matrix.rust_target }} \
-          --sysroot=$NDK_SYSROOT \
-          -I$NDK_SYSROOT/usr/include \
-          -I$NDK_SYSROOT/usr/include/${{ matrix.rust_target }}"
-
         $ANDROID_SDK_ROOT/cmake/4.1.2/bin/cmake -GNinja -B ${{ matrix.build_dir }} \
           -DRUST_BINDINGS=${{ matrix.rust_target }} \
-          -DCMAKE_SYSROOT="$NDK_SYSROOT" \
-          -DCMAKE_TOOLCHAIN_FILE="$NDK_ROOT/build/cmake/android.toolchain.cmake" \
+          -DCMAKE_SYSROOT=$ANDROID_SDK_ROOT/ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/sysroot/ \
+          -DCMAKE_TOOLCHAIN_FILE=$ANDROID_SDK_ROOT/ndk/30.0.16248370/build/cmake/android.toolchain.cmake \
           -DCMAKE_C_FLAGS="${{ matrix.outline_atomics }}" \
           -DCMAKE_CXX_FLAGS="${{ matrix.outline_atomics }}" \
           -DANDROID_ABI=${{ matrix.abi }} \
           -DANDROID_PLATFORM=android-33
-
         ninja -j$(nproc) -C ${{ matrix.build_dir }}
 
     - name: Tar BoringSSL
