@@ -68,6 +68,17 @@ jobs:
       run: |
         cd boringssl
         export PATH="$HOME/.cargo/bin:$PATH"
+        # bindgen is invoked by boringssl's CMake with "--target=<rust_target>"
+        # but without any sysroot. Since clang/libclang is the host one, it then
+        # falls back to the host's /usr/include, which breaks on multiarch
+        # distros (ubuntu-26.04 image): "bits/libc-header-start.h not found".
+        # Fix: hand bindgen the NDK sysroot and a *versioned* target triple
+        # (the NDK headers hard-error on unversioned triples). The trailing
+        # "33" must match -DANDROID_PLATFORM=android-33 above.
+        # bindgen appends BINDGEN_EXTRA_CLANG_ARGS after the CMake-passed args,
+        # and clang honours the last --target, so this cleanly overrides it.
+        export NDK="$ANDROID_SDK_ROOT/ndk/30.0.16248370"
+        export BINDGEN_EXTRA_CLANG_ARGS="--sysroot=$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot --target=${{ matrix.rust_target }}33"
         $ANDROID_SDK_ROOT/cmake/4.1.2/bin/cmake -GNinja -B ${{ matrix.build_dir }} \
           -DRUST_BINDINGS=${{ matrix.rust_target }} \
           -DCMAKE_SYSROOT=$ANDROID_SDK_ROOT/ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/sysroot/ \
